@@ -1,0 +1,71 @@
+---
+title: "11252026_Lab17"
+output: pdf
+author: Sofia Smith (200310201)
+date: "11-25-2026"
+---
+
+# Section 1
+
+## Identify genetic variants of interest
+
+> Q5. What proportion of the Mexican Ancestry in Los Angeles sample population (MXL) are
+homozygous for the asthma associated SNP (G|G)?
+
+Due to repeated troubles downloading the CSV from Ensembl, I did this part a little differently than what's in the lab walk-through video. 
+
+``` {r}
+library(jsonlite)
+x <- fromJSON("https://rest.ensembl.org/variation/human/rs8067378?population_genotypes=1;content-type=application/json")
+pg <- x$population_genotypes
+pg[pg$population == "1000GENOMES:phase_3:MXL", c("genotype", "count", "frequency")]
+```
+
+# Section 4
+
+> Q13. Read this file into R and determine the sample size for each genotype and their
+corresponding median expression levels for each of these genotypes.
+
+The sample sizes of the three genotypes are as follows: AA-108, AG-233, and GG-121. The median expression levels are as follows: AA-31, AG-25, and GG-20.
+
+```{r}
+expr <- read.table("ExpressionGenotypeResults")
+
+nrow(expr)
+table(expr$geno) 
+
+tapply(expr$exp, expr$geno, median)
+```
+
+> Q14: Generate a boxplot with a box per genotype, what could you infer from the relative
+expression value between A/A and G/G displayed in this plot? Does the SNP effect the
+expression of ORMDL3?
+
+Based on the boxplot, I would predict that the genotype DOES have an effect on ORMDL3 expression: G/G results in reduced expression. Additionally, it seems as though this phenotype lives on a scale because a heterozygous A/G genotype results in lower expression than homozygous A/A, but higher than a homozygous G/G. 
+
+```{r}
+library(ggplot2)
+
+ggplot(expr, aes(geno, exp, fill=geno)) +
+  geom_boxplot(notch = T, notchwidth = 0.8) + 
+  geom_jitter(width = 0.1, alpha = 0.5) +
+  labs(x = "Genotype", y = "Expression Level") + 
+  scale_fill_brewer(palette = "Set2")
+```
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

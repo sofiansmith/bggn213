@@ -1,0 +1,292 @@
+---
+title: "Lab19 12022026"
+author: Sofia Smith (200310201)
+format: pdf
+toc: True
+execute:
+    warning: False
+    message: False
+---
+
+## Background 
+
+Pertussis  (more commonly known as whooping cough) is a highly contagious respiratory disease caused by the bacterium Bordetella pertussis. People of all ages can be infected leading to violent coughing fits followed by a characteristic high-pitched “whoop” like intake of breath. Children have the highest risk for severe complications and death. Recent estimates from the WHO indicate that ~16 million cases and 200,000 infant deaths are due to pertussis annually (Black et al. 2010).
+
+
+## Investigating pertussis cases by year
+
+> Q1. Using either the archival file (pertussis.csv) or the most recent data on the NNDSS assign the CDC pertussis case number data to a data frame called cdc and use ggplot to make a plot of cases numbers over time. To this plot add a line for the introduction of the first pertussis vaccine in 1946.
+
+We're going to use `read_csv` because it's going to treat the comma including numbers like integers, not characters.
+
+```{r}
+library(ggplot2)
+library(readr)
+cdc <- read_csv("pertussis.csv")
+
+plot <- ggplot(cdc, aes(Year, Cases)) +
+  geom_line() +
+  geom_point() +
+  scale_y_continuous(labels = scales::label_comma()) +
+  labs(y = "Number of Cases") +
+  geom_vline(xintercept = 1946, col = "blue")
+
+plot
+```
+
+> Q2. Using the ggplot geom_vline() function add lines to your previous plot for the 1992 switch to the aP vaccine (DTaP), along with the roll-out of “booster shots” in 2005 (Tdap). You can also add a line for your birthday or any other notable event that you think might be relevant. See example in the hint below. What do you notice about case numbers around these events?
+
+Blue = DTaP invented by Pearle Kendrick, Red = Switch to DTap, Pink = Tdap "booster shots" rolled out, Dashed Green = My Birthday
+```{r}
+plot <- plot + 
+  geom_vline(xintercept = 1992, col = "red") + 
+  geom_vline(xintercept = 2005, col = "pink") +
+  geom_vline(xintercept = 2002, col = "lightgreen", linetype = "dashed")
+
+plot
+```
+
+> Q3. Describe in your own words what happened after the introduction of the aP vaccine? Do you have a possible explanation for the observed trend? Discuss this with your classmates and/or instructor.
+
+It looks like the cases start to increase again. There are certainly environmental factors that could be at fault, like rising anti-vaccination sentiment, more sensitive PCR testing, bacterial evolution, etc. Alternatively, it's possible that the new aP (vs. wP) is less effective. 
+
+
+## CMI-PB Data
+
+The CMI-PB project aims to help answer big questions by making data about the immune response to Pertussis booster (PB) shots available.
+
+The project webstie returns ZSON format API taht we can read with the help of the `jsonlite` package. 
+
+```{r}
+# Allows us to read, write and process JSON data
+library(jsonlite)
+subject <- read_json("https://www.cmi-pb.org/api/subject", simplifyVector = TRUE) 
+head(subject, 3)
+```
+
+
+> Q4. How many aP and wP infancy vaccinated subjects are in the dataset? How many subjects are there in this dataset?
+
+```{r}
+table(subject$infancy_vac)
+
+nrow(subject)
+```
+
+There are 87 aP and 85 wP vaccinated infants, making the total 172 participants.
+
+> Q5. How many Male and Female subjects/patients are in the dataset?
+
+```{r}
+table(subject$biological_sex)
+```
+
+There are 112 females and 60 males.
+
+> Q6. What is the breakdown of race and biological sex (e.g. number of Asian females, White males etc…)?
+
+```{r}
+table(subject$race, subject$biological_sex)
+```
+
+Two of the columns of subject contain dates in the Year-Month-Day format. Recall from our last mini-project that dates and times can be annoying to work with at the best of times. However, in R we have the excellent lubridate package, which can make life allot easier.
+
+> Q7. Using this approach determine (i) the average age of wP individuals, (ii) the average age of aP individuals; and (iii) are they significantly different?
+
+```{r}
+library(lubridate)
+library(dplyr)
+
+# Age in days, stored back into subject
+subject$age <- today() - ymd(subject$year_of_birth)
+
+# aP
+ap <- subject |> filter(infancy_vac == "aP")
+round(summary(time_length(ap$age, "years")))
+
+# wP
+wp <- subject |> filter(infancy_vac == "wP")
+round(summary(time_length(wp$age, "years")))
+```
+
+> Q8. Determine the age of all individuals at time of boost.
+
+```{r}
+int <- ymd(subject$date_of_boost) - ymd(subject$year_of_birth)
+age_at_boost <- time_length(int, "year")
+head(age_at_boost)
+```
+
+
+> Q9. With the help of a faceted boxplot or histogram (see below), do you think these two groups are significantly different?
+
+They do look pretty different, which makes a lot of sense, and that's validated by the very low p-value.
+
+```{r}
+library(ggplot2)
+
+ggplot(subject) +
+  aes(time_length(age, "year"),
+      fill = as.factor(infancy_vac)) +
+  geom_histogram(show.legend = FALSE) +
+  facet_wrap(vars(infancy_vac), nrow = 2) +
+  xlab("Age in years")
+
+# p-value
+x <- t.test(time_length(wp$age, "years"),
+            time_length(ap$age, "years"))
+x$p.value
+```
+
+
+
+## Joining Tables
+
+> Q10. Complete the code to join specimen and subject tables to make a new merged data frame containing all specimen records along with their associated subject details:
+
+```{r}
+speciman <- read_json("https://www.cmi-pb.org/api/v5_1/specimen", simplifyVector = T)
+head(speciman)
+```
+
+```{r}
+library(dplyr)
+
+meta <- inner_join(subject, speciman)
+head(meta)
+```
+
+> Q11. Now using the same procedure join meta with titer data so we can further analyze this data in terms of time of visit aP/wP, male/female etc.
+
+```{r}
+titer <- read_json("https://www.cmi-pb.org/api/v5_1/plasma_ab_titer", simplifyVector = T)
+
+abdata <- inner_join(titer, meta)
+dim(abdata)
+head(abdata)
+```
+
+> Q12. How many specimens (i.e. entries in abdata) do we have for each isotype? What about antigens?
+
+```{r}
+table(abdata$isotype)
+table(abdata$antigen)
+```
+
+## Examine IgG Ab titer levels
+
+> Q13. Complete the following code to make a summary boxplot of Ab titer levels (MFI) for all antigens:
+
+```{r}
+igg <- abdata |> 
+  filter(isotype == "IgG")
+head(igg)
+```
+
+
+```{r}
+ggplot(igg) +
+  aes(MFI_normalised, antigen) +
+  geom_boxplot()
+```
+
+> Is there any difference between the ifference vaccine types?
+
+```{r}
+ggplot(igg) +
+  aes(MFI_normalised, antigen, col = infancy_vac) +
+  geom_boxplot()
+```
+
+
+> Q14. What antigens show differences in the level of IgG antibody titers recognizing them over time? Why these and not others? 
+
+```{r}
+ggplot(igg) +
+  aes(MFI_normalised, antigen, col = infancy_vac) +
+  geom_boxplot() + 
+    xlim(0,75) +
+  facet_wrap(vars(visit), nrow=2)
+```
+
+
+> Q15. Filter to pull out only two specific antigens for analysis and create a boxplot for each. 
+
+
+```{r}
+igg |>
+  filter(antigen %in% c("FIM2/3", "OVA")) |>
+  filter(visit %in% c(1:8)) |>
+  ggplot() +
+    aes(MFI_normalised, antigen, col = infancy_vac) +
+  geom_boxplot() +
+  facet_wrap(vars(visit), nrow=2) +
+  theme_bw()
+```
+
+> Q16. What do you notice about these two antigens time courses? What other antigens follow this trend of FIM2/3 and why?
+
+In comparison to the OVA control, the FIM2/3 rises after visit 3 and then stays up throw visit 8. PT and FHA follow this trend as well, but not as strongly:
+
+```{r}
+igg <- abdata |> 
+  filter(isotype == "IgG")
+head(igg)
+
+igg |>
+  filter(antigen %in% c("FIM2/3", "OVA", "PT", "FHA")) |>
+  filter(visit %in% c(1:8)) |>
+  ggplot() +
+    aes(MFI_normalised, antigen, col = infancy_vac) +
+  geom_boxplot() +
+  facet_wrap(vars(visit), nrow=2) +
+  theme_bw()
+```
+
+> Q17. Do you see any clear difference in aP vs. wP responses?
+
+There isn't really a CLEAR difference, but perhaps if you were to run some statistical comparisons you might. 
+
+```{r}
+abdata |> 
+  filter(dataset == "2021_dataset") |> 
+  filter(isotype == "IgG") |>
+  filter(antigen == "PT") |>
+  ggplot() +
+    aes(x=planned_day_relative_to_boost,
+        y=MFI_normalised,
+        col=infancy_vac,
+        group=subject_id) +
+    geom_point() +
+    geom_line() +
+    geom_vline(xintercept=0, linetype="dashed") +
+    geom_vline(xintercept=14, linetype="dashed") +
+  labs(title="2021 dataset IgG PT",
+       subtitle = "Dashed lines indicate day 0 (pre-boost) and 14 (apparent peak levels)")
+```
+
+This however does show a pretty compelling difference! Here's my enhaced verison of the graph:
+
+```{r}
+abdata |> 
+  filter(dataset == "2021_dataset") |> 
+  filter(isotype == "IgG") |>
+  filter(antigen == "PT") |>
+  ggplot() +
+    aes(x=planned_day_relative_to_boost,
+        y=MFI_normalised,
+        col=infancy_vac,
+        group=subject_id) +
+    geom_point() +
+    geom_line(alpha = 0.5) +
+    geom_smooth(aes(group = infancy_vac), se = FALSE, span = 0.4, linewidth = 2) +
+    geom_vline(xintercept=0, linetype="dashed") +
+    geom_vline(xintercept=14, linetype="dashed") +
+  labs(title="2021 dataset IgG PT",
+       subtitle = "Dashed lines indicate day 0 (pre-boost) and 14 (apparent peak levels)")
+```
+
+
+
+
+
