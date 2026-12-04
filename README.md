@@ -12,7 +12,7 @@ Class 8: [Introduction to Machine Learning pt2](10232026_Lab8/10232026_Lab8)
 
 Class 9: [Structural Bioinformatics (Focus on new AlphaFold2)](10282026_Lab9/10282026_Lab9)
 
-Class 10: [Halloween Candy Mini-Project](10302026_Lab10/10302026_Lab10)
+Class 10: [Halloween Candy Mini-Project](10302026_Lab10/10302026_Lab10) 
 
 Class 11: [Structure prediction with AlphaFold2 (Structural Bioinformatics pt2.)](11042026_Lab11/11042026_Lab11)
 
